@@ -6,8 +6,8 @@
 script = ExtResource("1_wire")
 event_weight = 12
 event_text = "A tangled mass of rusted razor wire blocks a narrow pass between two towering rock formations. It is the fastest route forward, but the rusted barbs are treacherous."
-choice_1_text = "Force your way through the wire."
-choice_2_text = "Take the long way around."
+choice_1_text = "Force through the wire to close the gap, costing grit and risking bleeding."
+choice_2_text = "Take the long way around, draining water and letting him pull ahead."
 choice_1_grit_cost = -5
 choice_1_gap_penalty = -15
 choice_1_gives_affliction = "Bleeding"

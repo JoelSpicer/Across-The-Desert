@@ -164,28 +164,34 @@ func update_hud():
 				# --- BUILD STATIC LABEL (KEY ITEMS) ---
 				var lbl = Label.new()
 				# Adding a little dash makes it look like a clean list
-				lbl.text = "- " + display_name 
+				lbl.text = "- " + display_name
 				lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				lbl.add_theme_font_size_override("font_size", 12)
 				
 				label_inventory_list.add_child(lbl)
 	
 	# Enable or disable the Camp button based on available food supplies
-	if GameState.food > 0:
-		btn_make_camp.disabled = false
-		btn_make_camp.text = "Make Camp (-1 Food | Stock: " + str(GameState.food) + ")"
-	else:
+	if event_manager.is_showing_outcome:
 		btn_make_camp.disabled = true
-		btn_make_camp.text = "No Food to Camp"
-		
-	btn_rest.text = "Hunker Down (Skip Event | Gap +15)"
-	
-	# Optional: Disable the button if the boss is already breathing down their neck
-	if GameState.gap_distance <= 15:
+		btn_make_camp.text = "Continue First"
 		btn_rest.disabled = true
-		btn_rest.text = "He's too close to rest!"
+		btn_rest.text = "Continue First"
 	else:
-		btn_rest.disabled = false
+		if GameState.food > 0:
+			btn_make_camp.disabled = false
+			btn_make_camp.text = "Make Camp (-1 Food | Stock: " + str(GameState.food) + ")"
+		else:
+			btn_make_camp.disabled = true
+			btn_make_camp.text = "No Food to Camp"
+			
+		btn_rest.text = "Hunker Down (Skip Event | Gap +15)"
+		
+		# Optional: Disable the button if the boss is already breathing down their neck
+		if GameState.gap_distance <= 15:
+			btn_rest.disabled = true
+			btn_rest.text = "He's too close to rest!"
+		else:
+			btn_rest.disabled = false
 		
 	# 4. DEBUG TAGS & STATUS AFFLICTIONS
 	var current_tags = GameState.get_current_keywords()
@@ -200,9 +206,15 @@ func update_hud():
 		label_afflictions.text = "AFFLICTIONS:\n" + "\n".join(GameState.current_afflictions).capitalize()
 	
 	# 5. NARRATIVE CHOICE BUTTONS & ITEM LOCKS
-	if event_manager.current_event != null:
+	if event_manager.is_showing_outcome:
+		btn_choice_1.text = "Continue"
+		btn_choice_1.disabled = false
+		btn_choice_1.show()
+		btn_choice_2.hide()
+	elif event_manager.current_event != null:
 		var current_event = event_manager.current_event
 		
+		btn_choice_1.show()
 		btn_choice_1.text = current_event.choice_1_text
 		if current_event.choice_1_required_item != "" and not GameState.inventory.has(current_event.choice_1_required_item):
 			btn_choice_1.disabled = true
@@ -231,7 +243,7 @@ func update_hud():
 		prev_grit = GameState.current_grit
 		
 	if GameState.gap_distance != prev_gap:
-		animate_label(label_gap, GameState.gap_distance < prev_gap) 
+		animate_label(label_gap, GameState.gap_distance < prev_gap)
 		prev_gap = GameState.gap_distance
 		
 	if GameState.gun_condition != prev_gun:
@@ -294,9 +306,16 @@ func load_event(event_resource: NarrativeEvent):
 	# the text, visibility, and disabled/greyed-out states of the choice buttons.
 	update_hud()
 
+func show_outcome(outcome_text: String):
+	main_text.text = outcome_text
+	ascii_background.update_background(GameState.current_biome)
+	update_hud()
+
 func _on_choice_1_pressed():
-	# Tell the Event Manager that choice 1 was picked
-	event_manager.process_choice(1)
+	if event_manager.is_showing_outcome:
+		event_manager.continue_after_outcome()
+	else:
+		event_manager.process_choice(1)
 
 func _on_choice_2_pressed():
 	# Tell the Event Manager that choice 2 was picked
@@ -306,7 +325,7 @@ func _on_make_camp_pressed():
 	# Double-check they have food, just to be safe
 	if GameState.food > 0:
 		# Deduct 1 food as the cost of setting up camp
-		GameState.modify_food(-1) 
+		GameState.modify_food(-1)
 		
 		# Instantiate the camp phase overlay and attach it to the screen
 		var camp_instance = CAMP_PHASE_SCENE.instantiate()
@@ -332,7 +351,7 @@ func _on_player_died():
 	
 func _on_boss_encounter_triggered():
 	# Hide the standard event UI so it doesn't overlap the combat screen
-	$MarginContainer.hide() 
+	$MarginContainer.hide()
 	
 	# Start the combat phase using the special ":boss" tag we are about to create.
 	# The Man in Black comes with a mechanical hound to make it a 2v1 fight!
@@ -355,7 +374,7 @@ func _on_combat_won():
 	else:
 		# It was just a standard desert ambush. 
 		# If we hid the UI for a boss fight, bring it back
-		$MarginContainer.show() 
+		$MarginContainer.show()
 		
 		# Advance time after combat and resume the journey
 		GameState.advance_time()

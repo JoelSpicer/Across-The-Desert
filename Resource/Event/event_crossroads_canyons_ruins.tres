@@ -4,11 +4,11 @@
 
 [resource]
 script = ExtResource("1_diverging")
-event_weight = 2
+event_weight = 4
 forbidden_keywords = Array[String](["canyons", "ruins"])
 event_text = "The Man in Black's footprints finally appear again, but they split. A fresh trail leads toward a dark, narrow fissure in a massive rock wall. An older, fading trail heads toward the crumbling skeletons of Old World towers."
-choice_1_text = "Follow the fresh tracks (Canyons)."
-choice_2_text = "Follow the old tracks (Ruins)."
+choice_1_text = "Follow the fresh tracks into the Canyons, closing the gap."
+choice_2_text = "Follow the old tracks into the Ruins, losing time."
 choice_1_gap_penalty = -10
 choice_1_biome_change = "canyons"
 choice_2_gap_penalty = 15

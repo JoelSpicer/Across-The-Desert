@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NarrativeEvent" format=3]
+
+[ext_resource type="Script" uid="uid://tebrdjqw5ke" path="res://Scripts/NarrativeEvent.gd" id="1_saltcache"]
+
+[resource]
+script = ExtResource("1_saltcache")
+event_weight = 8
+required_keywords = Array[String](["flats"])
+event_text = "A weathered surveyor's cairn marks a buried emergency cache beneath the hardened salt crust. Digging it out will drain your canteen and cost precious time."
+choice_1_text = "Dig up the cache for rations and water (costs Water and time)"
+choice_2_text = "Leave it buried and stay on the hunt (closes Gap)"
+choice_1_water_cost = -5
+choice_1_food_cost = 1
+choice_1_gap_penalty = 10
+choice_1_item_reward = "Canteen"
+choice_1_outcome_text = "You break through the salt crust and unearth a sealed ration pack and an intact canteen."
+choice_2_gap_penalty = -5
+choice_2_outcome_text = "You step past the cairn, unwilling to trade another minute for old supplies."
+metadata/_custom_type_script = "uid://tebrdjqw5ke"

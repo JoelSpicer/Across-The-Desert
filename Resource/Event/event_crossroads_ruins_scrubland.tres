@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_overlook")
-event_weight = 2
+event_weight = 4
 forbidden_keywords = Array[String](["ruins", "scrubland"])
 event_text = "You crest a steep, rocky ridge. Below you, the landscape completely splits. To the west, the jagged remains of a collapsed concrete city jut from the sand. To the east, a sparse valley of tough brush and muddy watering holes."
 choice_1_text = "Descend into the Ruins."

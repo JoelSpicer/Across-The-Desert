@@ -11,6 +11,7 @@ signal combat_won
 # ------------------------------------------------------------------------
 @onready var combat_log_label = %CombatLogLabel
 @onready var status_bar = %StatusBar
+@onready var item_row = %ItemRow
 @onready var btn_shoot = %BtnShoot
 @onready var btn_cover = %BtnCover
 @onready var btn_advance = %BtnAdvance
@@ -69,20 +70,26 @@ const ENEMY_DATABASE = {
 # COMBAT VARIABLES
 # ------------------------------------------------------------------------
 var active_enemies: Array[Dictionary] = []
+var initial_enemy_names: Array[String] = []
 var player_cover: int = 0 
 var combat_active: bool = false
 var is_player_turn: bool = false # NEW: Strict lock against spam-clicking
 var is_boss_fight: bool = false
+var escaped_combat: bool = false
+
+const COMBAT_USABLE_ITEMS: Array[String] = ["Bandage", "Oil", "Canteen", "Scrap", "Stamina", "Creatine", "SnakeOil", "Salts"]
 
 # ------------------------------------------------------------------------
 # INITIALIZATION & PARSING
 # ------------------------------------------------------------------------
 func start_combat(combat_string: String):
 	active_enemies.clear()
+	initial_enemy_names.clear()
 	player_cover = 0
 	combat_active = true
 	is_player_turn = true
 	is_boss_fight = false
+	escaped_combat = false
 	
 	var enemy_definitions = combat_string.split(",")
 	for def in enemy_definitions:
@@ -107,6 +114,7 @@ func start_combat(combat_string: String):
 		elif role_override == "ranged":
 			enemy_is_melee = false
 				
+		initial_enemy_names.append(enemy_name)
 		active_enemies.append({
 			"name": enemy_name,
 			"is_melee": enemy_is_melee,
@@ -119,6 +127,7 @@ func start_combat(combat_string: String):
 	
 	show()
 	_update_status_bar()
+	_refresh_item_buttons()
 	_log_message("COMBAT STARTED! Threats detected: " + str(active_enemies.size()))
 	_update_ui()
 
@@ -141,6 +150,8 @@ func _update_status_bar():
 		GameState.gun_condition,
 		aff_text
 	]
+	if combat_active:
+		_refresh_item_buttons()
 
 # ------------------------------------------------------------------------
 # UI LOCK MECHANIC
@@ -154,6 +165,54 @@ func _set_buttons_locked(locked: bool):
 	btn_retreat.disabled = locked
 	if locked:
 		btn_melee.disabled = true
+	if item_row:
+		for child in item_row.get_children():
+			if child is Button:
+				child.disabled = locked
+
+func _refresh_item_buttons():
+	if not item_row:
+		return
+	for child in item_row.get_children():
+		child.queue_free()
+		
+	var counts: Dictionary = {}
+	for item_id in GameState.inventory:
+		if COMBAT_USABLE_ITEMS.has(item_id):
+			counts[item_id] = counts.get(item_id, 0) + 1
+			
+	for item_id in counts.keys():
+		var display_name = item_id
+		if GameState.ITEM_DATABASE.has(item_id):
+			display_name = GameState.ITEM_DATABASE[item_id]["name"]
+		var btn = Button.new()
+		btn.text = "Use " + display_name
+		if counts[item_id] > 1:
+			btn.text += " (x%d)" % counts[item_id]
+		btn.add_theme_stylebox_override("normal", btn_shoot.get_theme_stylebox("normal"))
+		btn.add_theme_stylebox_override("hover", btn_shoot.get_theme_stylebox("hover"))
+		btn.add_theme_stylebox_override("pressed", btn_shoot.get_theme_stylebox("pressed"))
+		btn.add_theme_stylebox_override("focus", btn_shoot.get_theme_stylebox("focus"))
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_color_override("font_hover_color", Color.BLACK)
+		btn.add_theme_color_override("font_pressed_color", Color.BLACK)
+		btn.add_theme_color_override("font_focus_color", Color.BLACK)
+		btn.add_theme_font_size_override("font_size", 12)
+		btn.disabled = not is_player_turn
+		btn.pressed.connect(_on_combat_item_pressed.bind(item_id))
+		item_row.add_child(btn)
+
+func _on_combat_item_pressed(item_id: String):
+	if not combat_active or not is_player_turn:
+		return
+	_set_buttons_locked(true)
+	var display_name = GameState.ITEM_DATABASE.get(item_id, {}).get("name", item_id)
+	GameState.consume_item(item_id)
+	_log_message("You use your " + display_name + " mid-fight.")
+	if GameState.is_dead:
+		combat_active = false
+		return
+	_enemy_phase()
 
 # ------------------------------------------------------------------------
 # SHOOT LOGIC
@@ -191,12 +250,7 @@ func _on_btn_shoot_pressed():
 	var target = _get_best_target()
 	_log_message("You fire at the " + target.name + "...")
 	
-	var hit_chance = 80 - (target.distance * 15) - (target.cover * 30)
-	hit_chance -= target.dodge
-	
-	if GameState.gun_condition < 50: hit_chance -= 20
-	if GameState.current_afflictions.has("injured"): hit_chance -= 15
-	if GameState.current_afflictions.has("haste"): hit_chance += 10
+	var hit_chance = _calc_shoot_hit_chance(target)
 		
 	if randi() % 100 < hit_chance:
 		target.hp -= 1
@@ -235,11 +289,7 @@ func _on_btn_melee_pressed():
 	_log_message("You lunge forward, using your weapon as a blunt instrument against the " + target.name + "!")
 	GameState.modify_gun_condition(-15)
 	
-	var hit_chance = 75 - (target.cover * 20)
-	hit_chance -= target.dodge
-	
-	if GameState.current_afflictions.has("injured"): hit_chance -= 25 
-	if GameState.current_afflictions.has("haste"): hit_chance += 20
+	var hit_chance = _calc_melee_hit_chance(target)
 		
 	if randi() % 100 < hit_chance:
 		target.hp -= 1
@@ -309,6 +359,7 @@ func _on_btn_retreat_pressed():
 	_log_message("You fall back, putting more space between you and the threats.")
 	
 	if can_escape:
+		escaped_combat = true
 		_log_message("You managed to slip away into the desert.")
 		_end_combat(true) 
 		return
@@ -360,7 +411,7 @@ func _enemy_melee_attack(enemy: Dictionary):
 	
 	if randi() % 100 < hit_chance:
 		_log_message("The " + enemy.name + " tears into you, dealing a brutal blow!")
-		var damage = 35
+		var damage = 25
 		if GameState.current_grit - damage <= 0:
 			_end_combat(false, enemy.name)
 			return
@@ -379,7 +430,7 @@ func _enemy_shoot_attack(enemy: Dictionary):
 		
 	if randi() % 100 < hit_chance:
 		_log_message("A bullet strikes home, tearing through your gear and flesh!")
-		var damage = 25
+		var damage = 20
 		if GameState.current_grit - damage <= 0:
 			_end_combat(false, enemy.name)
 			return
@@ -426,6 +477,15 @@ func _update_ui():
 		if enemy.distance < closest_enemy_dist:
 			closest_enemy_dist = enemy.distance
 			
+	if not active_enemies.is_empty():
+		var target = _get_best_target()
+		if GameState.ammo <= 0:
+			ui_text += "Aim: Your gun is dry.\n"
+		else:
+			ui_text += "Aim: " + _describe_shoot_chance(_calc_shoot_hit_chance(target), target.name) + "\n"
+		if target.distance <= 1:
+			ui_text += "Melee: " + _describe_melee_chance(_calc_melee_hit_chance(target), target.name) + "\n"
+			
 	ui_text += "-------------------------"
 	_log_message(ui_text)
 	
@@ -446,12 +506,78 @@ func _update_ui():
 		else:
 			btn_melee.disabled = true
 			btn_melee.text = "Too Far to Melee"
+		
+		_refresh_item_buttons()
+
+func _calc_shoot_hit_chance(target: Dictionary) -> int:
+	var hit_chance = 80 - (target.distance * 15) - (target.cover * 30)
+	hit_chance -= target.dodge
+	if GameState.gun_condition < 50: hit_chance -= 20
+	if GameState.current_afflictions.has("injured"): hit_chance -= 15
+	if GameState.current_afflictions.has("haste"): hit_chance += 10
+	return clamp(hit_chance, 0, 95)
+
+func _calc_melee_hit_chance(target: Dictionary) -> int:
+	var hit_chance = 75 - (target.cover * 20)
+	hit_chance -= target.dodge
+	if GameState.current_afflictions.has("injured"): hit_chance -= 25
+	if GameState.current_afflictions.has("haste"): hit_chance += 20
+	return clamp(hit_chance, 0, 95)
+
+func _describe_shoot_chance(chance: int, enemy_name: String) -> String:
+	if chance >= 85:
+		return "You're certain you can hit the %s." % enemy_name
+	elif chance >= 65:
+		return "You have a clear shot at the %s." % enemy_name
+	elif chance >= 45:
+		return "You have a fair chance of hitting the %s." % enemy_name
+	elif chance >= 25:
+		return "It's a risky shot against the %s." % enemy_name
+	elif chance >= 5:
+		return "You barely have a chance of hitting the %s." % enemy_name
+	return "You don't have a chance of hitting the %s from here." % enemy_name
+
+func _describe_melee_chance(chance: int, enemy_name: String) -> String:
+	if chance >= 80:
+		return "You're certain you can crack the %s up close." % enemy_name
+	elif chance >= 50:
+		return "You have a solid opening to strike the %s." % enemy_name
+	return "Landing a melee blow on the %s will be tough." % enemy_name
+
+func _award_combat_loot():
+	var loot_notes: Array[String] = []
+	var coyote_food_given = false
+	for enemy_name in initial_enemy_names:
+		match enemy_name:
+			"Wounded Scavenger":
+				GameState.modify_ammo(2)
+				loot_notes.append("+2 Ammo")
+			"Caravan Guard":
+				GameState.modify_ammo(3)
+				GameState.modify_water(10)
+				loot_notes.append("+3 Ammo, +10 Water")
+			"Rabid Coyote":
+				if not coyote_food_given:
+					GameState.modify_food(1)
+					loot_notes.append("+1 Food")
+					coyote_food_given = true
+			"Scarred Brawler":
+				GameState.modify_grit(15)
+				GameState.add_item("Stamina")
+				loot_notes.append("+15 Grit, Stamina Ampoule")
+			"Standard":
+				GameState.modify_ammo(1)
+				loot_notes.append("+1 Ammo")
+	if not loot_notes.is_empty():
+		_log_message("VICTORY! Salvaged: " + ", ".join(loot_notes))
 
 func _end_combat(player_won: bool, killer_name: String = ""):
 	combat_active = false
 	_set_buttons_locked(true) # Ensure buttons stay locked during the transition
 	
 	if player_won:
+		if not escaped_combat and not is_boss_fight:
+			_award_combat_loot()
 		await get_tree().create_timer(2.0).timeout
 		hide()
 		combat_log_label.text = "" 

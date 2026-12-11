@@ -6,8 +6,8 @@
 script = ExtResource("1_vulture")
 required_keywords = Array[String](["day"])
 event_text = "A massive desert vulture picks at the remains of a traveler in the beating sun. A functioning revolver cylinder and some dried meat sit right beneath the bird's talons."
-choice_1_text = "Shoot the bird to claim the loot."
-choice_2_text = "Wrestle it away with your bare hands."
+choice_1_text = "Spend a bullet to claim dried meat and spare gun parts."
+choice_2_text = "Wrestle it away for spare gun parts, costing grit."
 choice_1_ammo_cost = -1
 choice_1_food_cost = 1
 choice_1_gun_condition_cost = 30

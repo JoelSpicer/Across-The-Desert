@@ -6,6 +6,9 @@ var recent_events: Array[NarrativeEvent] = []
 # 2 means an event can't repeat until at least 2 other things happen.
 var max_history_size: int = 5
 var current_event: NarrativeEvent
+var is_showing_outcome: bool = false
+var turns_since_crossroads: int = 0
+const CROSSROADS_GUARANTEE_TURNS: int = 7
 
 var event_directory_path: String = "res://Resource/Event/"
 # Reference to the main UI to pass the event data
@@ -92,6 +95,16 @@ func trigger_random_event():
 		print("ERROR: No valid events found for current tags!")
 		return
 		
+	# Guaranteed crossroads pacing: after CROSSROADS_GUARANTEE_TURNS without a biome change,
+	# force the next event from available crossroads events so players see all biomes.
+	if turns_since_crossroads >= CROSSROADS_GUARANTEE_TURNS:
+		var crossroads_events: Array[NarrativeEvent] = []
+		for event in valid_events:
+			if _is_crossroads_event(event):
+				crossroads_events.append(event)
+		if not crossroads_events.is_empty():
+			valid_events = crossroads_events
+		
 	# ------------------------------------------------------------------------
 	# 2. COOLDOWN FILTER (History Buffer)
 	# ------------------------------------------------------------------------
@@ -129,8 +142,13 @@ func trigger_random_event():
 				break
 			
 	# ------------------------------------------------------------------------
-	# 4. UPDATE HISTORY MEMORY
+	# 4. UPDATE HISTORY MEMORY & CROSSROADS COUNTER
 	# ------------------------------------------------------------------------
+	if _is_crossroads_event(current_event):
+		turns_since_crossroads = 0
+	else:
+		turns_since_crossroads += 1
+		
 	# Add the newly chosen event to the end of the memory list
 	recent_events.append(current_event)
 	
@@ -144,7 +162,13 @@ func trigger_random_event():
 	# Send the chosen event to the UI
 	get_parent().load_event(current_event)
 
+func _is_crossroads_event(event: NarrativeEvent) -> bool:
+	return event.choice_1_biome_change != "" or event.choice_2_biome_change != ""
+
 func process_choice(choice_num: int):
+	if is_showing_outcome or current_event == null:
+		return
+		
 	# Initialize variables
 	var water_cost = 0
 	var gap_penalty = 0
@@ -158,11 +182,23 @@ func process_choice(choice_num: int):
 	var cured_affliction = ""
 	var biome_change = ""
 	var settlement_name = ""
-	
 	var combat_enemy = "" # NEW: Holds the enemy name
+	var chosen_text = ""
+	var outcome_text = ""
+	
+	var before_water = GameState.water
+	var before_grit = GameState.current_grit
+	var before_ammo = GameState.ammo
+	var before_gun = GameState.gun_condition
+	var before_gap = GameState.gap_distance
+	var before_food = GameState.food
+	var before_afflictions = GameState.current_afflictions.duplicate()
+	var before_biome = GameState.current_biome
 	
 	# 1. Grab values from the event
 	if choice_num == 1:
+		chosen_text = current_event.choice_1_text
+		outcome_text = current_event.choice_1_outcome_text
 		water_cost = current_event.choice_1_water_cost
 		gap_penalty = current_event.choice_1_gap_penalty
 		grit_cost = current_event.choice_1_grit_cost
@@ -177,6 +213,8 @@ func process_choice(choice_num: int):
 		combat_enemy = current_event.choice_1_triggers_combat # NEW
 		settlement_name = current_event.choice_1_opens_settlement
 	elif choice_num == 2:
+		chosen_text = current_event.choice_2_text
+		outcome_text = current_event.choice_2_outcome_text
 		water_cost = current_event.choice_2_water_cost
 		gap_penalty = current_event.choice_2_gap_penalty
 		grit_cost = current_event.choice_2_grit_cost
@@ -192,8 +230,10 @@ func process_choice(choice_num: int):
 		settlement_name = current_event.choice_2_opens_settlement
 
 	# Consume required consumable item if used
+	var consumed_item = ""
 	if required_item != "" and GameState.is_consumable_item(required_item):
-		GameState.remove_item(required_item)
+		if GameState.remove_item(required_item):
+			consumed_item = required_item
 
 	# 2. Apply Time-of-Day Event Modifiers
 	match GameState.time_index:
@@ -243,8 +283,74 @@ func process_choice(choice_num: int):
 		get_parent().open_settlement_encounter(settlement_name)
 		return
 
-	# 7. If no combat/settlement, advance time and pull the next event normally
+	# 7. If no combat/settlement, show the outcome beat before advancing time
+	var summary_text = _build_outcome_summary(
+		outcome_text if outcome_text != "" else chosen_text,
+		before_water, before_grit, before_ammo, before_gun, before_gap, before_food,
+		before_afflictions, before_biome, consumed_item, item_reward
+	)
+	is_showing_outcome = true
+	main_game_ui.show_outcome(summary_text)
+
+func continue_after_outcome():
+	if not is_showing_outcome:
+		return
+	is_showing_outcome = false
 	GameState.advance_time()
 	if GameState.is_dead or GameState.gap_distance <= 0:
 		return
 	trigger_random_event()
+
+func _format_item_name(item_id: String) -> String:
+	if GameState.ITEM_DATABASE.has(item_id):
+		return GameState.ITEM_DATABASE[item_id]["name"]
+	return item_id
+
+func _build_outcome_summary(
+	headline: String,
+	before_water: int, before_grit: int, before_ammo: int,
+	before_gun: int, before_gap: int, before_food: int,
+	before_afflictions: Array[String], before_biome: String,
+	consumed_item: String, item_reward: String
+) -> String:
+	var changes: Array[String] = []
+	
+	var d_water = GameState.water - before_water
+	if d_water != 0:
+		changes.append("%+d Water" % d_water)
+	var d_grit = GameState.current_grit - before_grit
+	if d_grit != 0:
+		changes.append("%+d Grit" % d_grit)
+	var d_ammo = GameState.ammo - before_ammo
+	if d_ammo != 0:
+		changes.append("%+d Ammo" % d_ammo)
+	var d_gun = GameState.gun_condition - before_gun
+	if d_gun != 0:
+		changes.append("%+d%% Gun" % d_gun)
+	var d_food = GameState.food - before_food
+	if d_food != 0:
+		changes.append("%+d Food" % d_food)
+	var d_gap = GameState.gap_distance - before_gap
+	if d_gap < 0:
+		changes.append("Closing in (%d Gap)" % d_gap)
+	elif d_gap > 0:
+		changes.append("He pulls ahead (+%d Gap)" % d_gap)
+		
+	if consumed_item != "":
+		changes.append("Used: " + _format_item_name(consumed_item))
+	if item_reward != "":
+		changes.append("Found: " + _format_item_name(item_reward))
+		
+	for aff in GameState.current_afflictions:
+		if not before_afflictions.has(aff):
+			changes.append("Afflicted: " + aff.capitalize())
+	for aff in before_afflictions:
+		if not GameState.current_afflictions.has(aff):
+			changes.append("Cured: " + aff.capitalize())
+			
+	if GameState.current_biome != before_biome:
+		changes.append("Entered: " + GameState.current_biome.capitalize())
+		
+	if changes.is_empty():
+		return headline + "\n\nYou move on without incident."
+	return headline + "\n\n[ " + " | ".join(changes) + " ]"

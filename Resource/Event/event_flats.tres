@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_ctjd5")
 event_text = "The ground here is flatter and harder than normal, you could try and pick up the pace to make up for lost time."
-choice_1_text = "Move faster"
-choice_2_text = "Keep pace"
+choice_1_text = "Sprint across the hard ground to close the gap, costing water."
+choice_2_text = "Keep a steady pace and save your water."
 choice_1_water_cost = -10
 choice_1_gap_penalty = -10
 metadata/_custom_type_script = "uid://tebrdjqw5ke"

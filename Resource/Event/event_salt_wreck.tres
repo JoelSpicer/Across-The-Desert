@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NarrativeEvent" format=3]
+
+[ext_resource type="Script" uid="uid://tebrdjqw5ke" path="res://Scripts/NarrativeEvent.gd" id="1_saltwreck"]
+
+[resource]
+script = ExtResource("1_saltwreck")
+event_weight = 9
+required_keywords = Array[String](["flats"])
+event_text = "The salt crust gives way around the rusted hull of an Old War armored transport. Inside the crooked hatch sits a bolted munitions crate, though prying it open will take effort and time."
+choice_1_text = "Pry open the crate for ammo and oil (costs Grit and time)"
+choice_2_text = "Leave the wreck and push hard on his trail (closes Gap)"
+choice_1_ammo_cost = 4
+choice_1_grit_cost = -10
+choice_1_gap_penalty = 10
+choice_1_item_reward = "Oil"
+choice_1_outcome_text = "You wrench the rusted latches free and salvage dry shells alongside a tin of gun oil."
+choice_2_gap_penalty = -5
+choice_2_outcome_text = "You leave the hulk behind and keep your eyes fixed on the tracks ahead."
+metadata/_custom_type_script = "uid://tebrdjqw5ke"

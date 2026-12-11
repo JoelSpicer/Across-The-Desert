@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NarrativeEvent" format=3]
+
+[ext_resource type="Script" uid="uid://tebrdjqw5ke" path="res://Scripts/NarrativeEvent.gd" id="1_saltglare"]
+
+[resource]
+script = ExtResource("1_saltglare")
+event_weight = 10
+required_keywords = Array[String](["flats"])
+event_text = "The sun hammers down on the endless white salt, turning the horizon into a blinding mirror. Every step sears your eyes and dries your throat."
+choice_1_text = "Squint through the glare and sprint ahead (closes Gap, heavy Water/Grit cost, risks Clumsy)"
+choice_2_text = "Slow down and shield your eyes (lets him pull ahead, saves your strength)"
+choice_1_water_cost = -10
+choice_1_grit_cost = -10
+choice_1_gap_penalty = -10
+choice_1_gives_affliction = "clumsy"
+choice_1_outcome_text = "You charge blindly across the salt, gaining ground while the glare leaves you dizzy."
+choice_2_gap_penalty = 10
+choice_2_outcome_text = "You pull your hat low and pace yourself until the worst of the glare passes."
+metadata/_custom_type_script = "uid://tebrdjqw5ke"

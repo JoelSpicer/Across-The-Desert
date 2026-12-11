@@ -6,8 +6,8 @@
 script = ExtResource("1_1vv5o")
 required_keywords = Array[String](["flats"])
 event_text = "A courier lies face down in the salt flats, his dispatch bag tightly clutched in rigor mortis. A swarm of desert flies buzzes around the rotting corpse."
-choice_1_text = "Rifle through his bag."
-choice_2_text = "Hold your breath and search quickly."
+choice_1_text = "Rifle through his bag for the code, risking sickness and time."
+choice_2_text = "Use Stamina to snatch the code fast and gain ground."
 choice_1_gap_penalty = 5
 choice_1_item_reward = "BunkerCode"
 choice_1_gives_affliction = "sick"

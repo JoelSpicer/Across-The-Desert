@@ -21,6 +21,10 @@ border_color = Color(1, 1, 1, 1)
 anti_aliasing = false
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_BtnNormal"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
 bg_color = Color(0, 0, 0, 1)
 border_width_left = 1
 border_width_top = 1
@@ -30,6 +34,10 @@ border_color = Color(1, 1, 1, 1)
 anti_aliasing = false
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_BtnHover"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
 bg_color = Color(1, 1, 1, 1)
 border_width_left = 1
 border_width_top = 1
@@ -184,6 +192,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/hover = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_BtnHover")
 text = "choice 1"
+autowrap_mode = 3
 
 [node name="Choice2Button" type="Button" parent="MarginContainer/HBoxContainer/LeftColumn/BottomPanel/VBoxContainer/ActionButtons" unique_id=787897704]
 unique_name_in_owner = true
@@ -198,6 +207,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/hover = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_BtnHover")
 text = "choice 2"
+autowrap_mode = 3
 
 [node name="MakeCampButton" type="Button" parent="MarginContainer/HBoxContainer/LeftColumn/BottomPanel/VBoxContainer/ActionButtons" unique_id=817449591]
 unique_name_in_owner = true
@@ -212,6 +222,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/hover = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_BtnHover")
 text = "Make Camp"
+autowrap_mode = 3
 
 [node name="RestButton" type="Button" parent="MarginContainer/HBoxContainer/LeftColumn/BottomPanel/VBoxContainer/ActionButtons" unique_id=1868215850]
 unique_name_in_owner = true
@@ -226,6 +237,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/hover = SubResource("StyleBoxFlat_BtnHover")
 theme_override_styles/focus = SubResource("StyleBoxFlat_BtnHover")
 text = "Hunker Down"
+autowrap_mode = 3
 
 [node name="InventoryPanel" type="PanelContainer" parent="MarginContainer/HBoxContainer" unique_id=1367925486]
 custom_minimum_size = Vector2(250, 0)

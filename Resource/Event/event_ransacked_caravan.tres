@@ -6,8 +6,8 @@
 script = ExtResource("1_1mqoa")
 required_keywords = Array[String](["scrubland"])
 event_text = "A ruined merchant cart lies off the trail. The guards are dead, stripped of their weapons. Whoever did this might still be close, but they left some heavy, sealed crates behind."
-choice_1_text = "Loot the heavy crates."
-choice_2_text = "Stay alert and move fast."
+choice_1_text = "Haul away a Canteen Ration, slowing you down and costing time."
+choice_2_text = "Stay alert and push hard to close the gap, costing grit."
 choice_1_gap_penalty = 5
 choice_1_item_reward = "Canteen"
 choice_1_gives_affliction = "slow"

@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_storm")
 event_text = "A towering wall of screaming, abrasive sand consumes the horizon, moving fast. You have seconds to react."
-choice_1_text = "Push through the storm."
-choice_2_text = "Hunker down in a ravine."
+choice_1_text = "Push through the storm to close the gap, wrecking your gun, grit, and risking bleeding."
+choice_2_text = "Hunker down in a ravine, costing water and letting him pull far ahead."
 choice_1_gun_condition_cost = -25
 choice_1_grit_cost = -15
 choice_1_gap_penalty = -10

@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_f2nui")
-event_weight = 2
+event_weight = 4
 forbidden_keywords = Array[String](["canyons", "flats"])
 event_text = "The wasteland finally breaks. To the north, a deep, shadowed canyon cuts through the rock. To the east, a sprawling, blindingly white salt flat stretches to the horizon. Where did he go?"
 choice_1_text = "Enter the Canyons."
