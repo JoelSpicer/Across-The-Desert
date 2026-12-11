@@ -1,18 +1,29 @@
 extends Node
 
+# Starting Stat Defaults
+const STARTING_GAP: int = 100
+const STARTING_GRIT: int = 100
+const STARTING_WATER: int = 25
+const STARTING_AMMO: int = 12
+const STARTING_GUN_CONDITION: int = 100
+const STARTING_FOOD: int = 1
+const STARTING_BIOME: String = "ruins"
+
 # The Six Chambers
-var gap_distance: int = 100
-var max_grit: int = 100
-var current_grit: int = 100
-var water: int = 20
-var ammo: int = 12
-var gun_condition: int = 100
-var food: int = 1
+var gap_distance: int = STARTING_GAP
+var max_grit: int = STARTING_GRIT
+var current_grit: int = STARTING_GRIT
+var water: int = STARTING_WATER
+var ammo: int = STARTING_AMMO
+var gun_condition: int = STARTING_GUN_CONDITION
+var food: int = STARTING_FOOD
 
 # State Flags
 var loop_count: int = 0
-var has_horn_of_eld: bool = false
 var current_afflictions: Array[String] = []
+
+const POSITIVE_AFFLICTIONS: Array[String] = ["haste", "lucky", "recovering", "pumped"]
+const PHYSICAL_DEBUFFS: Array[String] = ["bleeding", "injured", "exhausted", "sick", "slow", "clumsy"]
 
 const TIME_STATES = ["Morning", "High Noon", "Evening", "Midnight"]
 var time_index: int = 0
@@ -22,18 +33,14 @@ var is_dead: bool = false
 
 var inventory: Array[String] = []
 
-var current_biome: String = "ruins"
+var current_biome: String = STARTING_BIOME
 
 var available_biomes: Array[String] = ["dunes", "flats", "canyons", "ruins", "scrubland"]
 
 
-signal stats_changed 
+signal stats_changed
 signal player_died
-signal boss_encounter_triggered 
-
-# Tells the engine to ignore the warning, since MainGame.gd emits this!
-@warning_ignore("unused_signal")
-signal game_won
+signal boss_encounter_triggered
 
 func modify_water(amount: int):
 	water += amount
@@ -74,16 +81,19 @@ func modify_gun_condition(amount: int):
 # Adjusts the distance between you and the Man in Black.
 # ------------------------------------------------------------------------
 func modify_gap(amount: int):
+	var was_above_zero = gap_distance > 0
 	gap_distance += amount
 	
 	# If the gap drops to 0 or below, the player has caught up to the target.
 	# We cap it at 0 and trigger the final boss fight instead of a standard event.
 	if gap_distance <= 0:
 		gap_distance = 0
-		boss_encounter_triggered.emit()
+		stats_changed.emit()
+		if was_above_zero:
+			boss_encounter_triggered.emit()
+	else:
+		stats_changed.emit()
 		
-	# Emit a generic signal to update the HUD (if you have one), 
-	# though your MainGame's clock tick usually handles this.
 	print("DEBUG: Gap is now ", gap_distance)
 
 func _check_death_states():
@@ -92,33 +102,40 @@ func _check_death_states():
 	if is_dead:
 		return
 		
-	# Check for dehydration
-	if water <= 0:
+	if current_grit <= 0:
 		is_dead = true
-		death_reason = "Your canteen ran dry. You withered under the relentless desert sun."
+		if water <= 0:
+			death_reason = "Your canteen ran dry. You withered under the relentless desert sun."
+		else:
+			death_reason = "Your spirit finally broke. You collapsed into the dust, unable to take another step."
 		player_died.emit()
-		
-	# Check for exhaustion
-	elif current_grit <= 0:
-		is_dead = true
-		death_reason = "Your spirit finally broke. You collapsed into the dust, unable to take another step."
-		player_died.emit()
-		
-	# Note: We do not need to check for combat deaths here, because your 
-	# CombatPhase.gd script already sets 'is_dead' and emits the signal directly!
+
+func trigger_combat_death(killer_name: String):
+	if is_dead:
+		return
+	current_grit = 0
+	is_dead = true
+	death_reason = "You were killed by a " + killer_name + "."
+	stats_changed.emit()
+	player_died.emit()
 
 func reset_run():
 	is_dead = false
+	death_reason = ""
 	# Increase the loop count for meta-progression tracking
 	loop_count += 1
 	
 	# Reset core stats back to default
-	gap_distance = 100
+	gap_distance = STARTING_GAP
+	max_grit = STARTING_GRIT
 	current_grit = max_grit
-	water = 20
-	ammo = 12
-	gun_condition = 100
-	food = 0
+	water = STARTING_WATER
+	ammo = STARTING_AMMO
+	gun_condition = STARTING_GUN_CONDITION
+	food = STARTING_FOOD
+	time_index = 0
+	current_biome = STARTING_BIOME
+	inventory.clear()
 	current_afflictions.clear()
 	
 	stats_changed.emit()
@@ -135,23 +152,23 @@ func advance_time():
 	match time_index:
 		1: # HIGH NOON
 			# Double the water loss due to extreme heat
-			water_loss *= 2 
+			water_loss *= 2
 			
 			# 30% chance to gain heat exhaustion during peak day hours
-			if randi() % 100 < 30 and not current_afflictions.has("exhausted"):
-				current_afflictions.append("exhausted")
+			if randi() % 100 < 30:
+				add_affliction("exhausted")
 				
 		3: # MIDNIGHT
 			# Double the grit loss due to freezing temperatures and paranoia
-			grit_loss *= 2 
+			grit_loss *= 2
 			
 			# 20% chance to dirty your weapon while stumbling in the dark
-			if randi() % 100 < 20 and not current_afflictions.has("dirty"):
-				current_afflictions.append("dirty")
+			if randi() % 100 < 20:
+				add_affliction("dirty")
 				
 	# 4. Apply the final calculated losses to the global stats
-	modify_water(water_loss)
-	modify_grit(grit_loss)
+	modify_water(-water_loss)
+	modify_grit(-grit_loss)
 	
 	# 5. Trigger the standard affliction loop (if active)
 	process_afflictions()
@@ -227,6 +244,11 @@ func process_afflictions():
 		match affliction.to_lower():
 			"bleeding", "injured":
 				modify_grit(-1)
+			"exhausted":
+				modify_grit(-2)
+			"sick":
+				modify_water(-2)
+				modify_grit(-1)
 			"recovering":
 				modify_grit(1)
 			"slow":
@@ -255,16 +277,19 @@ func process_afflictions():
 # Wipes the slate clean, removing both positive and negative status effects
 # ------------------------------------------------------------------------
 func clear_all_afflictions():
-	# If the array is already empty, we don't need to do anything
 	if current_afflictions.is_empty():
 		return
-		
-	# Empty the array completely
 	current_afflictions.clear()
-	
-	# Emit a generic signal if you have one set up for UI updates, 
-	# though your update_hud() will naturally catch this change on the next tick!
-	print("DEBUG: All afflictions cleared.")
+	stats_changed.emit()
+
+func clear_physical_debuffs():
+	var changed = false
+	for debuff in PHYSICAL_DEBUFFS:
+		if current_afflictions.has(debuff):
+			current_afflictions.erase(debuff)
+			changed = true
+	if changed:
+		stats_changed.emit()
 # --- TAG GENERATOR ---
 
 # --- NEW FUNCTION ---
@@ -273,12 +298,6 @@ func set_biome(new_biome: String):
 	current_biome = new_biome.strip_edges().to_lower()
 	# Tell the UI to update so the new biome name appears at the top of the screen
 	stats_changed.emit()
-
-# Function to randomly select a new biome from the list (for our current prototype)
-func randomize_biome():
-	# pick_random() is a built-in Godot function that grabs one random element from an array
-	current_biome = available_biomes.pick_random()
-	# We don't need to emit stats_changed here because advance_time() will handle it!
 
 # --- UPDATE EXISTING FUNCTION ---
 func get_current_keywords() -> Array[String]:
@@ -333,6 +352,11 @@ const ITEM_DATABASE = {
 }
 
 
+func is_consumable_item(item_id: String) -> bool:
+	if ITEM_DATABASE.has(item_id):
+		return ITEM_DATABASE[item_id]["consumable"]
+	return false
+
 # ------------------------------------------------------------------------
 # INVENTORY CONSUMPTION LOGIC
 # Triggered dynamically by the buttons generated in the Main Game HUD
@@ -349,14 +373,14 @@ func consume_item(item_id: String):
 	match item_id:
 		"Bandage":
 			# Bandages cure physical ailments and provide a slight comfort bonus
-			current_afflictions.erase("bleeding")
-			current_afflictions.erase("injured")
+			remove_affliction("bleeding")
+			remove_affliction("injured")
 			modify_grit(10) 
 			
 		"Oil":
 			# Instantly repairs weapon condition on the road
 			modify_gun_condition(30)
-			current_afflictions.erase("dirty")
+			remove_affliction("dirty")
 			
 		"Canteen":
 			# Emergency hydration burst (Replaces the old 'Water' item)
@@ -366,8 +390,8 @@ func consume_item(item_id: String):
 			# Risky improvised repair on the road
 			modify_gun_condition(15)
 			# 50% chance to make the gun dirty due to poor materials
-			if randi() % 100 < 50 and not current_afflictions.has("dirty"):
-				current_afflictions.append("dirty")
+			if randi() % 100 < 50:
+				add_affliction("dirty")
 				
 		"Map":
 			# Gives you a tactical shortcut, reducing the distance to the target
@@ -378,34 +402,33 @@ func consume_item(item_id: String):
 		"Stamina":
 			# A massive, pure energy boost. Cures exhaustion immediately.
 			modify_grit(35)
-			current_afflictions.erase("slow")
+			remove_affliction("exhausted")
+			remove_affliction("slow")
 			
 		"Salts":
 			# A harsh shock to the system: wakes you up, but dehydrates you slightly.
 			modify_grit(15)
 			modify_water(-5)
-			current_afflictions.erase("clumsy")
+			remove_affliction("clumsy")
 			
 		"SnakeOil":
 			# A true desert gamble. 50% chance to be a miracle cure, 50% chance to poison you.
 			if randi() % 100 < 50:
 				modify_grit(20)
-				current_afflictions.erase("slow")
-				current_afflictions.erase("injured")
+				remove_affliction("slow")
+				remove_affliction("injured")
+				remove_affliction("sick")
 			else:
 				modify_grit(-15)
-				if not current_afflictions.has("slow"):
-					current_afflictions.append("slow")
-				if not current_afflictions.has("injured"):
-					current_afflictions.append("injured")
+				add_affliction("sick")
+				add_affliction("slow")
 					
 		"Creatine":
 			# Excellent for maintaining your resistance training program and arm development 
 			# even out in the wastes. Costs water to mix, but grants a physical buff for brawling!
 			modify_water(-10)
 			modify_grit(10)
-			if not current_afflictions.has("haste"):
-				current_afflictions.append("haste")
+			add_affliction("pumped")
 			
 	# 4. Trigger the global UI refresh so the button disappears and stats update
 	stats_changed.emit()

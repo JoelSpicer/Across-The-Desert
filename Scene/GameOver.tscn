@@ -83,6 +83,7 @@ layout_mode = 2
 text = "deathmessage"
 horizontal_alignment = 1
 vertical_alignment = 1
+autowrap_mode = 2
 
 [node name="RestartButton" type="Button" parent="PanelContainer/VBoxContainer" unique_id=1039843180]
 unique_name_in_owner = true

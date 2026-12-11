@@ -6,7 +6,7 @@
 script = ExtResource("1_f2nui")
 event_weight = 2
 forbidden_keywords = Array[String](["canyons", "flats"])
-event_text = "The endless dunes finally break. To the north, a deep, shadowed canyon cuts through the rock. To the east, a sprawling, blindingly white salt flat stretches to the horizon. Where did he go?"
+event_text = "The wasteland finally breaks. To the north, a deep, shadowed canyon cuts through the rock. To the east, a sprawling, blindingly white salt flat stretches to the horizon. Where did he go?"
 choice_1_text = "Enter the Canyons."
 choice_2_text = "Cross the Salt Flats."
 choice_1_biome_change = "canyons"

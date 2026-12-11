@@ -33,16 +33,7 @@ func _ready():
 # RESTART LOGIC
 # ------------------------------------------------------------------------
 func _on_btn_restart_pressed():
-	# Reset all global stats back to their default values for a new run
-	GameState.water = 100
-	GameState.current_grit = 100
-	GameState.gap_distance = 100
-	GameState.ammo = 10
-	GameState.gun_condition = 100
-	GameState.food = 3
-	GameState.inventory.clear()
-	GameState.current_afflictions.clear()
-	GameState.is_dead = false
+	GameState.reset_run()
 	
 	# Because GameOver is its own scene, we must explicitly load the Main Game scene
 	# to restart, rather than reloading the current scene!

@@ -44,8 +44,9 @@ var biome_loot_tables = {
 	]
 }
 
-@onready var label_hours = $MarginContainer/PanelContainer/VBoxContainer/HoursLabel
-@onready var label_log = $MarginContainer/PanelContainer/VBoxContainer/LogLabel
+@onready var label_hours = %HoursLabel
+@onready var label_log = %LogLabel
+@onready var label_status = %StatusLabel
 
 @onready var btn_sleep = %BtnSleep
 @onready var btn_maintain = %BtnMaintain
@@ -53,6 +54,7 @@ var biome_loot_tables = {
 @onready var btn_break_camp = %BtnBreakCamp
 
 func _ready():
+	GameState.stats_changed.connect(update_ui)
 	btn_sleep.pressed.connect(_on_sleep_pressed)
 	btn_maintain.pressed.connect(_on_maintain_pressed)
 	btn_forage.pressed.connect(_on_forage_pressed)
@@ -62,14 +64,23 @@ func _ready():
 
 func update_ui():
 	label_hours.text = "Time Remaining: " + str(current_hours) + " Hours"
+	if label_status:
+		var aff_text = "Healthy" if GameState.current_afflictions.is_empty() else ", ".join(GameState.current_afflictions).capitalize()
+		label_status.text = "Grit: %d  |  Water: %d  |  Gun: %d%%  |  Food: %d  |  Status: %s" % [
+			GameState.current_grit,
+			GameState.water,
+			GameState.gun_condition,
+			GameState.food,
+			aff_text
+		]
 
 func _on_sleep_pressed():
 	if current_hours >= 4:
 		current_hours -= 4
 		hours_spent += 4
 		GameState.modify_grit(40) 
-		GameState.clear_all_afflictions()
-		label_log.text = "You sleep fitfully. (+40 Grit)"
+		GameState.clear_physical_debuffs()
+		label_log.text = "You sleep fitfully. (+40 Grit, physical ailments cleared)"
 		update_ui()
 	else:
 		label_log.text = "Not enough time to sleep."
@@ -78,7 +89,8 @@ func _on_maintain_pressed():
 	if current_hours >= 2:
 		current_hours -= 2
 		hours_spent += 2
-		GameState.modify_gun_condition(30) 
+		GameState.modify_gun_condition(30)
+		GameState.remove_affliction("dirty")
 		label_log.text = "You clean sand from the cylinder. (+30% Gun)"
 		update_ui()
 	else:
@@ -132,6 +144,8 @@ func _on_forage_pressed():
 		label_log.text = "Not enough time to forage."
 
 func _on_break_camp_pressed():
+	if hours_spent > 0:
+		GameState.time_index = (GameState.time_index + int(ceil(hours_spent / 4.0))) % 4
 	var distance_lost = hours_spent * 2
 	GameState.modify_gap(distance_lost)
 	queue_free()

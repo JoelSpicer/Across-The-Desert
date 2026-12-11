@@ -10,5 +10,5 @@ event_text = "A heavily scarred drifter blocks the trail. He cracks his knuckles
 choice_1_text = "Accept the challenge (Pistol Whip!)"
 choice_2_text = "I don't have time for this nonsense."
 choice_1_triggers_combat = "Scarred Brawler:melee"
-choice_2_grit_cost = 5
+choice_2_grit_cost = -5
 choice_2_gap_penalty = 15

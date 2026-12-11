@@ -206,7 +206,7 @@ func update_hud():
 		btn_choice_1.text = current_event.choice_1_text
 		if current_event.choice_1_required_item != "" and not GameState.inventory.has(current_event.choice_1_required_item):
 			btn_choice_1.disabled = true
-			btn_choice_1.text += "\n(Requires: " + current_event.choice_1_required_item + ")"
+			btn_choice_1.text += " (Requires: " + current_event.choice_1_required_item + ")"
 		else:
 			btn_choice_1.disabled = false
 
@@ -215,7 +215,7 @@ func update_hud():
 			btn_choice_2.text = current_event.choice_2_text
 			if current_event.choice_2_required_item != "" and not GameState.inventory.has(current_event.choice_2_required_item):
 				btn_choice_2.disabled = true
-				btn_choice_2.text += "\n(Requires: " + current_event.choice_2_required_item + ")"
+				btn_choice_2.text += " (Requires: " + current_event.choice_2_required_item + ")"
 			else:
 				btn_choice_2.disabled = false
 		else:
@@ -259,7 +259,7 @@ func update_hud():
 # 1-BIT UI FLICKER
 # Replaces the smooth red/green fade with a harsh, retro visual glitch
 # ------------------------------------------------------------------------
-func animate_label(ui_element: Control, is_good: bool):
+func animate_label(ui_element: Control, _is_good: bool):
 	var tween = create_tween()
 	
 	# Step 1: Snap to black (Invisible against your retro panels)
@@ -357,7 +357,10 @@ func _on_combat_won():
 		# If we hid the UI for a boss fight, bring it back
 		$MarginContainer.show() 
 		
-		# Resume the journey by drawing the next random event.
+		# Advance time after combat and resume the journey
+		GameState.advance_time()
+		if GameState.is_dead or GameState.gap_distance <= 0:
+			return
 		event_manager.trigger_random_event()
 
 # Called by the EventManager when a choice triggers a town

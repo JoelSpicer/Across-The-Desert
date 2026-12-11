@@ -11,5 +11,5 @@ choice_1_text = "Carefully extract powder."
 choice_2_text = "Harvest it with brute force."
 choice_1_item_reward = "Stamina"
 choice_1_required_item = "Scrap"
-choice_2_gun_condition_cost = 15
+choice_2_gun_condition_cost = -15
 choice_2_gives_affliction = "bleeding"

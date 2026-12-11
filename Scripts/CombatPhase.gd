@@ -10,11 +10,12 @@ signal combat_won
 # UI REFERENCES
 # ------------------------------------------------------------------------
 @onready var combat_log_label = %CombatLogLabel
+@onready var status_bar = %StatusBar
 @onready var btn_shoot = %BtnShoot
 @onready var btn_cover = %BtnCover
 @onready var btn_advance = %BtnAdvance
 @onready var btn_retreat = %BtnRetreat
-@onready var btn_melee = %BtnMelee 
+@onready var btn_melee = %BtnMelee
 
 # ------------------------------------------------------------------------
 # THE BESTIARY (CUSTOM STATBLOCKS)
@@ -71,6 +72,7 @@ var active_enemies: Array[Dictionary] = []
 var player_cover: int = 0 
 var combat_active: bool = false
 var is_player_turn: bool = false # NEW: Strict lock against spam-clicking
+var is_boss_fight: bool = false
 
 # ------------------------------------------------------------------------
 # INITIALIZATION & PARSING
@@ -80,6 +82,7 @@ func start_combat(combat_string: String):
 	player_cover = 0
 	combat_active = true
 	is_player_turn = true
+	is_boss_fight = false
 	
 	var enemy_definitions = combat_string.split(",")
 	for def in enemy_definitions:
@@ -87,15 +90,26 @@ func start_combat(combat_string: String):
 		if def == "": continue 
 		
 		var enemy_name = def
+		var role_override = ""
 		if ":" in def:
 			var parts = def.split(":")
 			enemy_name = parts[0].strip_edges()
+			if parts.size() > 1:
+				role_override = parts[1].strip_edges().to_lower()
+				
+		if role_override == "boss" or enemy_name == "Man in Black":
+			is_boss_fight = true
 			
 		var stats = ENEMY_DATABASE.get(enemy_name, ENEMY_DATABASE["Standard"])
+		var enemy_is_melee = stats["is_melee"]
+		if role_override == "melee":
+			enemy_is_melee = true
+		elif role_override == "ranged":
+			enemy_is_melee = false
 				
 		active_enemies.append({
 			"name": enemy_name,
-			"is_melee": stats["is_melee"],
+			"is_melee": enemy_is_melee,
 			"distance": 3, 
 			"cover": 0,    
 			"hp": stats["hp"],
@@ -104,15 +118,29 @@ func start_combat(combat_string: String):
 		})
 	
 	show()
+	_update_status_bar()
 	_log_message("COMBAT STARTED! Threats detected: " + str(active_enemies.size()))
 	_update_ui()
 
 func _ready():
+	GameState.stats_changed.connect(_update_status_bar)
 	btn_shoot.pressed.connect(_on_btn_shoot_pressed)
 	btn_cover.pressed.connect(_on_btn_cover_pressed)
 	btn_advance.pressed.connect(_on_btn_advance_pressed)
 	btn_retreat.pressed.connect(_on_btn_retreat_pressed)
 	btn_melee.pressed.connect(_on_btn_melee_pressed) 
+
+func _update_status_bar():
+	if not status_bar:
+		return
+	var aff_text = "Healthy" if GameState.current_afflictions.is_empty() else ", ".join(GameState.current_afflictions).capitalize()
+	status_bar.text = "Grit: %d  |  Water: %d  |  Ammo: %d  |  Gun: %d%%  |  Status: %s" % [
+		GameState.current_grit,
+		GameState.water,
+		GameState.ammo,
+		GameState.gun_condition,
+		aff_text
+	]
 
 # ------------------------------------------------------------------------
 # UI LOCK MECHANIC
@@ -264,7 +292,7 @@ func _on_btn_advance_pressed():
 	_enemy_phase()
 
 func _on_btn_retreat_pressed():
-	if not combat_active or not is_player_turn: return
+	if not combat_active or not is_player_turn or is_boss_fight: return
 	_set_buttons_locked(true)
 	
 	var can_escape = true
@@ -332,10 +360,12 @@ func _enemy_melee_attack(enemy: Dictionary):
 	
 	if randi() % 100 < hit_chance:
 		_log_message("The " + enemy.name + " tears into you, dealing a brutal blow!")
-		GameState.modify_grit(-35) 
-		
-		if not GameState.current_afflictions.has("injured"):
-			GameState.current_afflictions.append("injured")
+		var damage = 35
+		if GameState.current_grit - damage <= 0:
+			_end_combat(false, enemy.name)
+			return
+		GameState.modify_grit(-damage)
+		GameState.add_affliction("injured")
 	else:
 		_log_message("You manage to dodge the " + enemy.name + "'s strike!")
 
@@ -349,13 +379,16 @@ func _enemy_shoot_attack(enemy: Dictionary):
 		
 	if randi() % 100 < hit_chance:
 		_log_message("A bullet strikes home, tearing through your gear and flesh!")
-		GameState.modify_grit(-25) 
-		
-		if not GameState.current_afflictions.has("injured"):
-			GameState.current_afflictions.append("injured")
+		var damage = 25
+		if GameState.current_grit - damage <= 0:
+			_end_combat(false, enemy.name)
+			return
+		GameState.modify_grit(-damage)
+		GameState.add_affliction("injured")
 	else:
 		_log_message("The shot misses you narrowly.")
-		if enemy.cover == 2: enemy.cover = 1
+		if enemy.cover > 0:
+			enemy.cover -= 1
 
 # ------------------------------------------------------------------------
 # UTILITY FUNCTIONS
@@ -400,6 +433,13 @@ func _update_ui():
 	if combat_active:
 		_set_buttons_locked(false)
 		
+		if is_boss_fight:
+			btn_retreat.disabled = true
+			btn_retreat.text = "No Escape"
+		else:
+			btn_retreat.disabled = false
+			btn_retreat.text = "Retreat"
+		
 		if closest_enemy_dist <= 1:
 			btn_melee.disabled = false
 			btn_melee.text = "Pistol Whip"
@@ -411,13 +451,10 @@ func _end_combat(player_won: bool, killer_name: String = ""):
 	combat_active = false
 	_set_buttons_locked(true) # Ensure buttons stay locked during the transition
 	
-	await get_tree().create_timer(2.0).timeout
-	
 	if player_won:
+		await get_tree().create_timer(2.0).timeout
 		hide()
 		combat_log_label.text = "" 
 		combat_won.emit() 
 	else:
-		GameState.is_dead = true
-		GameState.death_reason = "You were killed by a " + killer_name + "."
-		GameState.player_died.emit()
+		GameState.trigger_combat_death(killer_name)

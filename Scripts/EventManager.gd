@@ -35,7 +35,6 @@ func _load_all_events():
 		while file_name != "":
 			# Ignore sub-folders and only look at files
 			if not dir.current_is_dir():
-				
 				# EXPORT FIX: When you export a Godot game, .tres files are often 
 				# renamed to .tres.remap. This cleans the string so it works in the final build!
 				file_name = file_name.replace(".remap", "")
@@ -68,7 +67,7 @@ func trigger_random_event():
 	# ------------------------------------------------------------------------
 	# 1. INITIAL FILTERING (Tags & Keywords)
 	# ------------------------------------------------------------------------
-	for event in event_pool: 
+	for event in event_pool:
 		var is_valid = true
 		
 		# Check required keywords
@@ -106,7 +105,7 @@ func trigger_random_event():
 	# we ignore the history buffer for this turn so the game doesn't crash.
 	if filtered_events.is_empty():
 		filtered_events = valid_events
-		recent_events.clear() 
+		recent_events.clear()
 		print("DEBUG: Event pool too small. Clearing history buffer.")
 		
 	# ------------------------------------------------------------------------
@@ -115,16 +114,19 @@ func trigger_random_event():
 	# ------------------------------------------------------------------------
 	var total_weight: int = 0
 	for event in filtered_events:
-		total_weight += event.event_weight
+		total_weight += max(event.event_weight, 0)
 		
-	var roll = randi() % total_weight
-	var current_weight = 0
-	
-	for event in filtered_events:
-		current_weight += event.event_weight
-		if roll < current_weight:
-			current_event = event
-			break
+	if total_weight <= 0:
+		current_event = filtered_events.pick_random()
+	else:
+		var roll = randi() % total_weight
+		var current_weight = 0
+		
+		for event in filtered_events:
+			current_weight += max(event.event_weight, 0)
+			if roll < current_weight:
+				current_event = event
+				break
 			
 	# ------------------------------------------------------------------------
 	# 4. UPDATE HISTORY MEMORY
@@ -151,9 +153,10 @@ func process_choice(choice_num: int):
 	var gun_cost = 0
 	var food_cost = 0
 	var item_reward = ""
+	var required_item = ""
 	var given_affliction = ""
 	var cured_affliction = ""
-	var biome_change = "" 
+	var biome_change = ""
 	var settlement_name = ""
 	
 	var combat_enemy = "" # NEW: Holds the enemy name
@@ -162,14 +165,15 @@ func process_choice(choice_num: int):
 	if choice_num == 1:
 		water_cost = current_event.choice_1_water_cost
 		gap_penalty = current_event.choice_1_gap_penalty
-		grit_cost = current_event.choice_1_grit_cost 
+		grit_cost = current_event.choice_1_grit_cost
 		ammo_cost = current_event.choice_1_ammo_cost
 		gun_cost = current_event.choice_1_gun_condition_cost
 		food_cost = current_event.choice_1_food_cost
 		item_reward = current_event.choice_1_item_reward
+		required_item = current_event.choice_1_required_item
 		given_affliction = current_event.choice_1_gives_affliction
 		cured_affliction = current_event.choice_1_cures_affliction
-		biome_change = current_event.choice_1_biome_change 
+		biome_change = current_event.choice_1_biome_change
 		combat_enemy = current_event.choice_1_triggers_combat # NEW
 		settlement_name = current_event.choice_1_opens_settlement
 	elif choice_num == 2:
@@ -180,25 +184,30 @@ func process_choice(choice_num: int):
 		gun_cost = current_event.choice_2_gun_condition_cost
 		food_cost = current_event.choice_2_food_cost
 		item_reward = current_event.choice_2_item_reward
+		required_item = current_event.choice_2_required_item
 		given_affliction = current_event.choice_2_gives_affliction
 		cured_affliction = current_event.choice_2_cures_affliction
-		biome_change = current_event.choice_2_biome_change 
+		biome_change = current_event.choice_2_biome_change
 		combat_enemy = current_event.choice_2_triggers_combat # NEW
 		settlement_name = current_event.choice_2_opens_settlement
+
+	# Consume required consumable item if used
+	if required_item != "" and GameState.is_consumable_item(required_item):
+		GameState.remove_item(required_item)
 
 	# 2. Apply Time-of-Day Event Modifiers
 	match GameState.time_index:
 		1: # HIGH NOON
 			# Strenuous actions in the midday sun cost double the water
-			if water_cost < 0: 
-				water_cost *= 2 
+			if water_cost < 0:
+				water_cost *= 2
 		3: # MIDNIGHT
 			# The dark makes tasks terrifying (double grit) but easier to stay hidden (gap bonus)
-			if water_cost < 0: 
-				water_cost = 0 
-			if grit_cost < 0: 
+			if water_cost < 0:
+				water_cost = 0
+			if grit_cost < 0:
 				grit_cost *= 2
-			gap_penalty -= 5 
+			gap_penalty -= 5
 		0, 2: # MORNING & EVENING
 			# Standard event costs apply during the temperate hours
 			pass
@@ -219,14 +228,11 @@ func process_choice(choice_num: int):
 	if biome_change != "":
 		GameState.set_biome(biome_change)
 
-	# 5. Apply ongoing status effects
-	GameState.process_afflictions()
+	# 5. Check for death or boss encounter triggered by the choice
+	if GameState.is_dead or GameState.gap_distance <= 0:
+		return
 
-	# 6. Check for death from the initial choice costs
-	if GameState.is_dead:
-		return 
-
-	# 7. NEW: Check if this choice triggered combat
+	# 6. Check if this choice triggered combat
 	if combat_enemy != "":
 		# Tell the MainGame to open the combat screen and pass the enemy name
 		get_parent().trigger_combat_encounter(combat_enemy)
@@ -237,6 +243,8 @@ func process_choice(choice_num: int):
 		get_parent().open_settlement_encounter(settlement_name)
 		return
 
-	# 8. If no combat, advance time and pull the next event normally
+	# 7. If no combat/settlement, advance time and pull the next event normally
 	GameState.advance_time()
+	if GameState.is_dead or GameState.gap_distance <= 0:
+		return
 	trigger_random_event()

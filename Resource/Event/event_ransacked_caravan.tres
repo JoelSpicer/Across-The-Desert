@@ -11,5 +11,5 @@ choice_2_text = "Stay alert and move fast."
 choice_1_gap_penalty = 5
 choice_1_item_reward = "Canteen"
 choice_1_gives_affliction = "slow"
-choice_2_grit_cost = 5
+choice_2_grit_cost = -5
 choice_2_gap_penalty = -10

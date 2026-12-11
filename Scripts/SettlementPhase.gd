@@ -7,6 +7,7 @@ signal left_settlement
 # UI REFERENCES
 # ------------------------------------------------------------------------
 @onready var label_title = %LabelTitle
+@onready var label_status = %StatusLabel
 @onready var label_feedback = %LabelFeedback
 
 @onready var btn_buy_water = %BtnBuyWater
@@ -54,12 +55,25 @@ var current_data = {}
 # INITIALIZATION
 # ------------------------------------------------------------------------
 func _ready():
+	GameState.stats_changed.connect(_update_status_label)
 	# Auto-wire the buttons
 	btn_buy_water.pressed.connect(_on_btn_buy_water_pressed)
 	btn_buy_food.pressed.connect(_on_btn_buy_food_pressed)
 	btn_doctor.pressed.connect(_on_btn_doctor_pressed)
 	btn_special.pressed.connect(_on_btn_special_pressed)
 	btn_leave.pressed.connect(_on_btn_leave_pressed)
+
+func _update_status_label():
+	if not label_status:
+		return
+	var aff_text = "Healthy" if GameState.current_afflictions.is_empty() else ", ".join(GameState.current_afflictions).capitalize()
+	label_status.text = "Ammo: %d  |  Water: %d  |  Food: %d  |  Grit: %d  |  Status: %s" % [
+		GameState.ammo,
+		GameState.water,
+		GameState.food,
+		GameState.current_grit,
+		aff_text
+	]
 
 func open_settlement(settlement_name: String):
 	# Fallback to Scrap Town if the name isn't found in the database
@@ -108,6 +122,7 @@ func open_settlement(settlement_name: String):
 		btn_special.hide()
 	
 	show()
+	_update_status_label()
 
 # ------------------------------------------------------------------------
 # BUTTON LOGIC
